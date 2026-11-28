@@ -1,7 +1,12 @@
 # RadioBar
 Macos menubar app that plays DR radio (Danish Radio)
 
-_version 2.0_ - is in App Store
+_version 3.0_ - is in App Store
+Changes:
+ \* new logo.
+ \* DR changed its stream adresses, app now updated.
+\* you can now copy and paste with keyboard shortcuts in precerences radio list. 
+
 
 Clean simple app to stream radio channels, easy add your own streams.
 
