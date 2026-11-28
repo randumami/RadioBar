@@ -26,10 +26,12 @@ class StatusMenuController: NSObject {
     NotificationCenter.default.addObserver(self, selector: #selector(radiosDidChange(_:)), name: .radiosDidChange, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(nowPlayingDidUpdate(_:)), name: .nowPlayingDidUpdate, object: nil)
     statusItem.button?.image = NSImage(named: K.menuBarIcon)
-    buildRadioMenu()
-    radioManager.copyRadiosFromBundle()
-    store.load()
     radioStream.setup()
+    radioManager.copyRadiosFromBundle()
+    // AppKits nib indlæses på hovedtråden. Afslut indlæsningen før opstart fortsætter.
+    MainActor.assumeIsolated {
+        store.load()
+    }
   }
   
   // Afspiller den valgte standardradio ved app-start, hvis en sådan er sat.

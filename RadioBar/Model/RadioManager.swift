@@ -58,11 +58,77 @@ struct RadioManager {
       try ensureAppSupportDirectory()
       migrateLegacyIfNeeded()
       let data = try Data(contentsOf: radioURL)
-      return try PropertyListDecoder().decode([MyRadio].self, from: data)
+      let radios = try decodeRadios(from: data)
+      return migrateOutdatedDRRadios(radios, originalData: data)
     } catch {
       return [MyRadio(radioName: "No Radios", radioURL: "")]
     }
   }
+
+    // Understøtter både den nuværende liste og ældre plister med navn/URL som dictionary.
+    private func decodeRadios(from data: Data) throws -> [MyRadio] {
+        let decoder = PropertyListDecoder()
+        if let radios = try? decoder.decode([MyRadio].self, from: data) {
+            return radios
+        }
+        let radiosByName = try decoder.decode([String: String].self, from: data)
+        return radiosByName.sorted { $0.key < $1.key }.map {
+            MyRadio(radioName: $0.key, radioURL: $0.value)
+        }
+    }
+
+    // Matcher kun de præcise, udgåede adresser. Navne, rækkefølge og egne kanaler bevares.
+    static func updatedDRRadios(_ radios: [MyRadio], using bundledRadios: [MyRadio]) -> [MyRadio] {
+        let oldURLPrefix = "https://drliveradio.akamaized.net/hls/live/2022411/"
+        let oldChannels = [
+            "p1": "P1",
+            "p2": "P2",
+            "p3": "P3",
+            "p4kobenhavn": "P4 Kbh",
+            "p5kobenhavn": "P5 Kbh",
+            "p6beat": "P6 Beat",
+            "p8jazz": "P8 Jazz"
+        ]
+        let channelNamesByOldURL = Dictionary(uniqueKeysWithValues: oldChannels.map {
+            (oldURLPrefix + $0.key + "/masterab.m3u8", $0.value)
+        })
+
+        return radios.map { radio in
+            guard let channelName = channelNamesByOldURL[radio.radioURL],
+                  let replacement = bundledRadios.first(where: { $0.radioName == channelName }),
+                  !replacement.radioURL.isEmpty else {
+                return radio
+            }
+            var updatedRadio = radio
+            updatedRadio.radioURL = replacement.radioURL
+            return updatedRadio
+        }
+    }
+
+    private func migrateOutdatedDRRadios(_ radios: [MyRadio], originalData: Data) -> [MyRadio] {
+        guard let bundleURL = Bundle.main.url(forResource: "DR", withExtension: "plist") else {
+            return radios
+        }
+        do {
+            let bundledRadios = try decodeRadios(from: Data(contentsOf: bundleURL))
+            let updatedRadios = Self.updatedDRRadios(radios, using: bundledRadios)
+            guard updatedRadios != radios else { return radios }
+
+            // Gem originalen før første ændring. Efterfølgende indlæsninger ændrer ikke backupfilen.
+            let backupURL = appSupportURL.appendingPathComponent("radios-before-dr-migration.plist")
+            if !FileManager.default.fileExists(atPath: backupURL.path) {
+                try originalData.write(to: backupURL, options: .atomic)
+            }
+            let updatedData = try PropertyListEncoder().encode(updatedRadios)
+            try updatedData.write(to: radioURL, options: .atomic)
+            // Brug den gemte liste med det samme, så afspilleren får de nye adresser.
+            return try decodeRadios(from: Data(contentsOf: radioURL))
+        } catch {
+            // En mislykket migrering må ikke skjule brugerens eksisterende kanaler.
+            NSLog("Kunne ikke opdatere DR-kanaler: %@", error.localizedDescription)
+            return radios
+        }
+    }
 
   // Skriver den givne radioliste til disk atomisk.
   // Bevarer brugerens ændringer og minimerer risiko for korruption.
@@ -82,6 +148,7 @@ struct RadioManager {
     guard let url = Bundle.main.url(forResource: "DR", withExtension: "plist") else { return }
     do {
       try ensureAppSupportDirectory()
+      migrateLegacyIfNeeded()
       let fm = FileManager.default
       if !fm.fileExists(atPath: radioURL.path) {
         let data = try Data(contentsOf: url)

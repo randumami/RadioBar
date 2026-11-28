@@ -4,3 +4,12 @@
 
 /* Class = "NSMenuItem"; title = "Quit"; ObjectID = "bGm-Ls-ez7"; */
 "bGm-Ls-ez7.title" = "Quit";
+
+/* Standard editing commands routed to the first responder. */
+"RB-quit-item.title" = "Afslut RadioBar";
+"RB-edit-item.title" = "Rediger";
+"RB-edit-menu.title" = "Rediger";
+"RB-cut-item.title" = "Klip";
+"RB-copy-item.title" = "Kopier";
+"RB-paste-item.title" = "Sæt ind";
+"RB-select-all-item.title" = "Vælg alt";

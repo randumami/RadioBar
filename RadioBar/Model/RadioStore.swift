@@ -7,13 +7,11 @@ final class RadioStore {
     private let manager = RadioManager()
     private(set) var radios: [MyRadio] = []
 
-    // Indlæser radiolisten asynkront og poster .radiosDidChange på hovedtråden.
-    // Sikrer responsivt UI og konsistent state-opdatering.
+    // Afslutter indlæsning og DR-migrering før menu og afspilning opdateres.
+    @MainActor
     func load() {
-        Task { @MainActor in
-            self.radios = self.manager.loadRadios()
-            NotificationCenter.default.post(name: .radiosDidChange, object: nil)
-        }
+        radios = manager.loadRadios()
+        NotificationCenter.default.post(name: .radiosDidChange, object: nil)
     }
 
     // Opdaterer og persisterer radiolisten og poster .radiosDidChange.
